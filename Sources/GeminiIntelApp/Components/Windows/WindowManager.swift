@@ -36,7 +36,7 @@ final class WindowManager: NSObject {
         }
 
         fullWindow.show(route: route, prefillText: prefillText, screenshotRequested: captureScreenshot)
-        miniWindow.window?.orderOut(nil)
+        minichatWindow?.window?.orderOut(nil)
     }
 
     func openMinichat(prefillText: String? = nil) {

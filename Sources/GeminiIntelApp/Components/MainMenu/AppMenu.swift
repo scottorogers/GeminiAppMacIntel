@@ -21,6 +21,8 @@ final class AppMenu: NSObject {
 
     private lazy var shortcuts = GlobalHotKeyManager()
     private var shortcutMonitor: Any?
+    private var fullEvents = 0
+    private var miniEvents = 0
 
     func stopHelper() {
         if let shortcutMonitor { NSEvent.removeMonitor(shortcutMonitor) }
@@ -35,8 +37,14 @@ final class AppMenu: NSObject {
             item.state = .off
             return
         }
-        let full = shortcuts.register(.openApp) { [weak self] in self?.openApp() }
-        let mini = shortcuts.register(.openMinichat) { [weak self] in self?.openMinichat() }
+        let full = shortcuts.register(.openApp) { [weak self] in
+            self?.fullEvents += 1
+            self?.openApp()
+        }
+        let mini = shortcuts.register(.openMinichat) { [weak self] in
+            self?.miniEvents += 1
+            self?.openMinichat()
+        }
         guard full && mini else {
             stopHelper()
             let alert = NSAlert()
@@ -144,6 +152,7 @@ final class AppMenu: NSObject {
         let alert = NSAlert()
         alert.messageText = "Permissions Summary"
         alert.informativeText = summary + (shortcutMonitor == nil ? " • Shortcuts:off" : " • Shortcuts:on")
+        alert.informativeText += "\nGlobal events this launch — Full \(fullEvents), Mini \(miniEvents)"
         alert.runModal()
     }
 

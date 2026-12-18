@@ -24,7 +24,7 @@ final class GeminiIntelUITests: XCTestCase {
     func testMiniChatLaunches() {
         let app = makeApp(arguments: ["--uitest-open-minichat"])
         app.launch()
-        XCTAssertTrue(app.windows["Gemini Mini"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["window.minichat"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Open in Browser"].waitForExistence(timeout: 5))
     }
 }

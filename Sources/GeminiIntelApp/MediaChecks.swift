@@ -46,6 +46,32 @@ private enum CheckError: LocalizedError {
     var errorDescription: String? { "No compatible device or capture source is available." }
 }
 
+// Check moving content, not just stream creation. Inspect one pixel of our
+// synthetic window and discard the buffer on the serial callback queue.
+private final class WindowProbe: NSObject, SCStreamOutput {
+    let queue = DispatchQueue(label: "GeminiIntel.screen.check")
+    private var blue = false
+    private var green = false
+    private var frames = 0
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sample.isValid, let buffer = sample.imageBuffer,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let data = CVPixelBufferGetBaseAddress(buffer) else { return }
+        let row = CVPixelBufferGetHeight(buffer) / 2
+        let col = CVPixelBufferGetWidth(buffer) / 2
+        let pixel = data.advanced(by: row * CVPixelBufferGetBytesPerRow(buffer) + col * 4)
+            .assumingMemoryBound(to: UInt8.self)
+        frames += 1
+        if Int(pixel[0]) > Int(pixel[1]) + 50 { blue = true }
+        if blue && Int(pixel[1]) > Int(pixel[0]) + 50 { green = true }
+    }
+
+    func result() -> (Int, Bool) { queue.sync { (frames, blue && green) } }
+}
+
 @MainActor
 enum MediaChecks {
     static func device(_ type: AVMediaType) async throws -> String {
@@ -59,13 +85,10 @@ enum MediaChecks {
 
     @available(macOS 14.0, *)
     static func screen() async throws -> String {
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            return "Screen access is off. Enable GeminiIntel in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen the app."
-        }
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 160),
                              styleMask: [.titled], backing: .buffered, defer: false)
         panel.title = "GeminiIntel screen test"
-        panel.backgroundColor = .systemBlue
+        panel.backgroundColor = .blue
         panel.center()
         panel.makeKeyAndOrderFront(nil)
         panel.display()
@@ -75,7 +98,12 @@ enum MediaChecks {
         var match: SCWindow?
         for _ in 0..<12 {
             try await Task.sleep(nanoseconds: 250_000_000)
-            let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+            let content: SCShareableContent
+            if #available(macOS 14.4, *) {
+                content = try await SCShareableContent.currentProcess
+            } else {
+                content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+            }
             match = content.windows.first { $0.windowID == id && $0.isOnScreen }
             if match != nil { break }
         }
@@ -85,13 +113,31 @@ enum MediaChecks {
         config.width = 320
         config.height = 160
         config.showsCursor = false
-        for color in [NSColor.systemBlue, .systemGreen] {
-            panel.backgroundColor = color
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.capturesAudio = false
+        let probe = WindowProbe()
+        let stream = SCStream(filter: filter, configuration: config, delegate: nil)
+        try stream.addStreamOutput(probe, type: .screen, sampleHandlerQueue: probe.queue)
+        try await stream.startCapture()
+        do {
+            for _ in 0..<24 {
+                if probe.result().0 > 0 { break }
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            panel.backgroundColor = .green
             panel.display()
-            try await Task.sleep(nanoseconds: 200_000_000)
-            let frame = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-            guard frame.width > 0, frame.height > 0 else { throw CheckError.unavailable }
+            for _ in 0..<24 {
+                if probe.result().1 { break }
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+        } catch {
+            try? await stream.stopCapture()
+            throw error
         }
-        return "Received two frames from the test window only. Capture stopped."
+        try await stream.stopCapture()
+        let (frames, changed) = probe.result()
+        return changed
+            ? "Verified blue then green across \(frames) frames from the test window. Stream stopped."
+            : "Received \(frames) frames but could not verify the colour change. Stream stopped."
     }
 }

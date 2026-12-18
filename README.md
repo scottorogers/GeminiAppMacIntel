@@ -13,8 +13,8 @@ Build from the repository root with Apple Command Line Tools and a recent Swift 
 The script prints the location of a locally signed app and produces `build/GeminiIntel.zip`. It builds for the current Mac and SDK. The archive has no Developer ID or notarization. The separate launcher also compiles, but the app handles shortcuts directly. Do not run both shortcut handlers together.
 
 - Use ⌘1 for the main window and ⌘2 for Mini Chat. Each window has its own page and shares WebKit session storage.
-- Enable **GeminiIntel → Global Shortcuts** for ⌥Space and ⇧⌥Space across launches. Choose the same menu item again to disable both. If either shortcut conflicts, both stay off for that session.
-- **Test Microphone** and **Test Camera** request macOS permission and count samples from the default input for two seconds. Counts show data delivery, not sound quality or image clarity. **Test Screen Capture** (macOS 14+) requests screen recording access and captures two frames of a generated window using ScreenCaptureKit. These native checks save no media and send nothing to Google. They do not verify an online call.
+- Enable **GeminiIntel → Global Shortcuts** for ⌥Space and ⇧⌥Space across launches. Choose the same menu item again to disable both. If either shortcut conflicts, both stay off for that session. Mini Chat floats on the active desktop without activating the full window. Test with another application focused. Permissions Summary counts only global hotkey callbacks since launch, excluding the local key fallback.
+- **Test Microphone** and **Test Camera** request macOS permission and count samples from the default input for two seconds. Counts show data delivery, not sound quality or image clarity. **Test Screen Capture** (macOS 14+) streams a generated window with ScreenCaptureKit and checks for a blue-to-green transition before stopping. On macOS 14.4 and later the test queries only this app’s own windows. Success does not establish permission for other applications or the entire desktop. These native checks save no media and send nothing to Google. They do not verify an online call.
 - macOS may ask you to reopen the app after changing privacy settings. A rebuilt ad hoc signature can require renewed consent. A website can also prompt separately.
 - **Permissions Summary** reads current macOS access. **Local Media and Download Check** replaces the current page, so finish any draft first. It checks browser API availability without accessing devices. Choose **Save test file** and verify the file contains `GeminiIntel local download OK`. Home returns to Gemini.
 - Voice, camera and screen sharing depend on site support and permissions. Automatic screenshot attachment is disabled. The browser fallback opens Gemini home in the default browser with that browser’s session.
@@ -27,6 +27,16 @@ GeminiIntel Blueprint is a **clean-room, Intel-compatible replacement project** 
 The official Gemini app currently ships as an Apple-silicon-only macOS app, but the observable bundle surface shows a pattern that is feasible to mirror cleanly on Intel Macs: a native macOS shell, a launcher/helper, a `WKWebView`-hosted Gemini route layer, browser-companion seams, screen capture seams, accessibility seams, and local app state.
 
 This repository is the result of turning that observation into a maintainable engineering workflow.
+
+### Local screen regression check
+
+On an interactive Mac running macOS 14.4 or later, run the following commands from the project root. The test requires a visible desktop and exits successfully only after the stream delivers both colours in sequence.
+
+```sh
+mkdir -p build
+swiftc -parse-as-library Tests/Local/ScreenSmoke.swift Sources/GeminiIntelApp/MediaChecks.swift -o build/screen-smoke
+./build/screen-smoke
+```
 
 ## The end goal
 

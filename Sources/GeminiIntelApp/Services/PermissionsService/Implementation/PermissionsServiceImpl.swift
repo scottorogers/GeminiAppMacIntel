@@ -26,7 +26,7 @@ final class PermissionsServiceImpl {
 
     func currentSummary() -> String {
         let ax = accessibilityTrusted(prompt: false) ? "AX:on" : "AX:off"
-        let screen = screenCaptureGranted(prompt: false) ? "Screen:on" : "Screen:off"
+        let screen = screenCaptureGranted(prompt: false) ? "Screen preflight:granted" : "Screen preflight:unconfirmed"
         let mic = microphoneGranted() ? "Mic:on" : "Mic:off"
         let camera = cameraGranted() ? "Camera:on" : "Camera:off"
         return [ax, screen, mic, camera].joined(separator: " • ")
