@@ -90,7 +90,7 @@ final class GeminiBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKU
     func load(_ route: AppRoute = .home) {
         requested = route
         failure = nil
-        web.load(URLRequest(url: route == .home ? Self.home : route.url, timeoutInterval: 30))
+        web.load(URLRequest(url: route == .home ? Self.home : route.url, timeoutInterval: 90))
     }
 
     func reload() {

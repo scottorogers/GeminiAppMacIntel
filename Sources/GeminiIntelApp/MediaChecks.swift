@@ -67,10 +67,19 @@ enum MediaChecks {
         panel.title = "GeminiIntel screen test"
         panel.backgroundColor = .systemBlue
         panel.center()
-        panel.orderFront(nil)
+        panel.makeKeyAndOrderFront(nil)
+        panel.display()
         defer { panel.orderOut(nil) }
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        guard let target = content.windows.first(where: { $0.windowID == CGWindowID(panel.windowNumber) }) else { throw CheckError.unavailable }
+        // The window server may publish a new window after orderFront returns.
+        let id = CGWindowID(panel.windowNumber)
+        var match: SCWindow?
+        for _ in 0..<12 {
+            try await Task.sleep(nanoseconds: 250_000_000)
+            let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+            match = content.windows.first { $0.windowID == id && $0.isOnScreen }
+            if match != nil { break }
+        }
+        guard let target = match else { return "The test window was not visible to ScreenCaptureKit. Keep the app on screen and retry." }
         let filter = SCContentFilter(desktopIndependentWindow: target)
         let config = SCStreamConfiguration()
         config.width = 320

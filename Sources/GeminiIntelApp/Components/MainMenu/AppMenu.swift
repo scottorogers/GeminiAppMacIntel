@@ -143,7 +143,7 @@ final class AppMenu: NSObject {
         appState.lastLauncherEvent = summary
         let alert = NSAlert()
         alert.messageText = "Permissions Summary"
-        alert.informativeText = summary
+        alert.informativeText = summary + (shortcutMonitor == nil ? " • Shortcuts:off" : " • Shortcuts:on")
         alert.runModal()
     }
 
