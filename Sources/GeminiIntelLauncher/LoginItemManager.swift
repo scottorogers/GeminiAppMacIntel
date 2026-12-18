@@ -12,11 +12,11 @@ final class LoginItemManager {
 
     func setEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: key)
-        DistributedNotificationCenter.default().post(
-            name: LauncherNotification.loginItemConfigDidChange.name,
+        DistributedNotificationCenter.default().postNotificationName(
+            LauncherNotification.loginItemConfigDidChange.name,
             object: nil,
             userInfo: nil,
-            options: [.deliverImmediately]
+            deliverImmediately: true
         )
     }
 }

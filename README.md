@@ -1,5 +1,25 @@
 # GeminiIntel Blueprint
 
+## Working macOS build
+
+This unofficial client displays Google Gemini in a persistent WKWebView. Google handles chat, sign-in, history, models and attachments. The original local demonstration service remains in the source tree. Its simulated messages and quota values are no longer part of the chat interface.
+
+Build from the repository root with Apple Command Line Tools and a recent Swift compiler (tested with Swift 6.3 on Intel macOS 26).
+
+```sh
+./Scripts/build_local.sh
+```
+
+The script prints the location of a locally signed app and produces `build/GeminiIntel.zip`. It builds for the current Mac and SDK. The archive has no Developer ID or notarization. The separate launcher also compiles, but the app handles shortcuts directly. Do not run both shortcut handlers together.
+
+- Use ⌘1 for the main window and ⌘2 for Mini Chat. Each window has its own page and shares WebKit session storage.
+- Enable **GeminiIntel → Global Shortcuts** for ⌥Space and ⇧⌥Space until quit. A conflict leaves both shortcuts off.
+- **Permissions Summary** reads current macOS access. **Local Media and Download Check** replaces the current page, so finish any draft first. It checks browser API availability without accessing devices. Choose **Save test file** and verify the file contains `GeminiIntel local download OK`. Home returns to Gemini.
+- Voice, camera and screen sharing depend on site support and permissions. Automatic screenshot attachment is disabled. The browser fallback opens Gemini home in the default browser with that browser’s session.
+- For a live smoke test, use a temporary chat with synthetic data, then quit and relaunch to check session persistence. The UI tests use the local check page to avoid sending account prompts.
+
+The following sections describe the original blueprint and its goals. Some features are prototypes.
+
 GeminiIntel Blueprint is a **clean-room, Intel-compatible replacement project** for the official Gemini macOS app.
 
 The official Gemini app currently ships as an Apple-silicon-only macOS app, but the observable bundle surface shows a pattern that is feasible to mirror cleanly on Intel Macs: a native macOS shell, a launcher/helper, a `WKWebView`-hosted Gemini route layer, browser-companion seams, screen capture seams, accessibility seams, and local app state.

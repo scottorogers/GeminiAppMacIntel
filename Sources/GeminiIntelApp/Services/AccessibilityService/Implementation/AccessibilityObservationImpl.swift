@@ -16,7 +16,7 @@ final class AccessibilityObservationImpl: ObservableObject {
         stopPolling()
         latestSnapshot = service.focusedElementSnapshot()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            self?.latestSnapshot = self?.service.focusedElementSnapshot()
+            Task { @MainActor in self?.latestSnapshot = self?.service.focusedElementSnapshot() }
         }
     }
 

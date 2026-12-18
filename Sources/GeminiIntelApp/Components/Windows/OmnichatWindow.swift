@@ -19,8 +19,8 @@ final class OmnichatWindow: NSWindowController {
         window.title = "Gemini"
         window.identifier = NSUserInterfaceItemIdentifier("window.omnichat")
         window.setContentSize(NSSize(width: 980, height: 760))
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        window.titlebarAppearsTransparent = true
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.titlebarAppearsTransparent = false
         window.toolbarStyle = .unifiedCompact
         window.isReleasedWhenClosed = false
 

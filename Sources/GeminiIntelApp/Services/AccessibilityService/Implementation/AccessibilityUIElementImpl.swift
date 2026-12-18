@@ -20,14 +20,14 @@ final class AccessibilityUIElementImpl {
         )
     }
 
-    private func stringAttribute(_ attribute: CFString) -> String {
+    private func stringAttribute(_ attribute: String) -> String {
         var value: AnyObject?
-        let result = AXUIElementCopyAttributeValue(element, attribute, &value)
+        let result = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
         guard result == .success else { return "" }
         if let string = value as? String {
             return string
         }
-        return String(describing: value ?? "")
+        return String(describing: value ?? "" as NSString)
     }
 
     private func frameDescription() -> String {
@@ -38,15 +38,15 @@ final class AccessibilityUIElementImpl {
         let hasSize = AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeObject) == .success
 
         guard hasPosition, hasSize,
-              let positionValue = positionObject as? AXValue,
-              let sizeValue = sizeObject as? AXValue else {
+              let positionObject, CFGetTypeID(positionObject) == AXValueGetTypeID(),
+              let sizeObject, CFGetTypeID(sizeObject) == AXValueGetTypeID() else {
             return "Unavailable"
         }
 
         var point = CGPoint.zero
         var size = CGSize.zero
-        guard AXValueGetValue(positionValue, .cgPoint, &point),
-              AXValueGetValue(sizeValue, .cgSize, &size) else {
+        guard AXValueGetValue(positionObject as! AXValue, .cgPoint, &point),
+              AXValueGetValue(sizeObject as! AXValue, .cgSize, &size) else {
             return "Unavailable"
         }
 

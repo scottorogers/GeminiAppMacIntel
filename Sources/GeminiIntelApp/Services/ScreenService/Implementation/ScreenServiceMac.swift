@@ -31,30 +31,14 @@ final class ScreenServiceMac {
         let outputURL = GeminiIntelPaths.capturesDirectory()
             .appending(path: "capture-\(UUID().uuidString).png")
 
-        guard let image = CGDisplayCreateImage(CGMainDisplayID()) else {
-            throw NSError(domain: "GeminiIntel.ScreenServiceMac", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to capture the primary display."
-            ])
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        task.arguments = ["-x", "-m", "-t", "png", outputURL.path]
+        try task.run()
+        task.waitUntilExit()
+        guard task.terminationStatus == 0, FileManager.default.fileExists(atPath: outputURL.path) else {
+            throw CocoaError(.fileWriteUnknown)
         }
-
-        guard let destination = CGImageDestinationCreateWithURL(
-            outputURL as CFURL,
-            UTType.png.identifier as CFString,
-            1,
-            nil
-        ) else {
-            throw NSError(domain: "GeminiIntel.ScreenServiceMac", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to create an image destination."
-            ])
-        }
-
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else {
-            throw NSError(domain: "GeminiIntel.ScreenServiceMac", code: 3, userInfo: [
-                NSLocalizedDescriptionKey: "Failed to write the screenshot image."
-            ])
-        }
-
         return outputURL
     }
 }

@@ -19,11 +19,11 @@ final class GUIAppController {
     }
 
     private func post(_ notification: LauncherNotification, userInfo: [String: Any] = [:]) {
-        notificationCenter.post(
-            name: notification.name,
+        notificationCenter.postNotificationName(
+            notification.name,
             object: nil,
             userInfo: userInfo,
-            options: [.deliverImmediately]
+            deliverImmediately: true
         )
     }
 }

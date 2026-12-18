@@ -3,7 +3,7 @@ import AppKit
 import Carbon
 import Foundation
 
-private var sharedHotKeyManager: GlobalHotKeyManager?
+private weak var sharedHotKeyManager: GlobalHotKeyManager?
 
 private func globalHotKeyCallback(
     nextHandler: EventHandlerCallRef?,
@@ -23,8 +23,8 @@ private func globalHotKeyCallback(
         &hotKeyID
     )
 
-    if status == noErr {
-        sharedHotKeyManager?.invoke(identifier: hotKeyID.id)
+    if status == noErr, hotKeyID.signature == 0x47494E54 {
+        MainActor.assumeIsolated { sharedHotKeyManager?.invoke(identifier: hotKeyID.id) }
     }
 
     return noErr
@@ -43,14 +43,17 @@ final class GlobalHotKeyManager {
     }
 
 
-    func register(_ descriptor: ShortcutDescriptor, handler: @escaping () -> Void) {
+    @discardableResult
+    func register(_ descriptor: ShortcutDescriptor, handler: @escaping () -> Void) -> Bool {
+        installHandlerIfNeeded()
+        guard handlerRef != nil else { return false }
         let identifier = nextIdentifier
         nextIdentifier += 1
 
-        var hotKeyID = EventHotKeyID(signature: OSType(0x47494E54), id: identifier)
+        let hotKeyID = EventHotKeyID(signature: OSType(0x47494E54), id: identifier)
         var hotKeyRef: EventHotKeyRef?
 
-        RegisterEventHotKey(
+        let status = RegisterEventHotKey(
             UInt32(descriptor.keyCode),
             descriptor.carbonModifiers,
             hotKeyID,
@@ -59,8 +62,10 @@ final class GlobalHotKeyManager {
             &hotKeyRef
         )
 
+        guard status == noErr, let hotKeyRef else { return false }
         hotKeyRefs[identifier] = hotKeyRef
         closures[identifier] = handler
+        return true
     }
 
     func unregisterAll() {

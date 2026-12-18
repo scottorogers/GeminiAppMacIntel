@@ -16,6 +16,10 @@ final class AppRouteTests: XCTestCase {
         XCTAssertEqual(route.url.absoluteString, "https://example.com/test")
     }
 
+    func testCitationFragmentIsPreserved() {
+        XCTAssertEqual(AppRoute.faqCitation.url.fragment, "citation")
+    }
+
     func testKnownLabelsAreStable() {
         XCTAssertEqual(AppRoute.home.label, "Home")
         XCTAssertEqual(AppRoute.extensions.label, "Extensions")

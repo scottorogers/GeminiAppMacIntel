@@ -5,7 +5,8 @@ options:
 
 settings:
   base:
-    SWIFT_VERSION: 5.10
+    SWIFT_VERSION: "5.0"
+    OTHER_SWIFT_FLAGS: "$(inherited) -enable-upcoming-feature IsolatedDefaultValues"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     GENERATE_INFOPLIST_FILE: NO
     CODE_SIGN_STYLE: Automatic
@@ -21,6 +22,8 @@ targets:
       path: Config/GeminiIntel.entitlements
     sources:
       - path: Sources/GeminiIntelApp
+      - path: Config/LocalCheck.html
+        buildPhase: resources
       - path: Sources/Shared
     settings:
       base:

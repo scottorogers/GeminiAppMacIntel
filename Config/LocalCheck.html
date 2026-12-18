@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>body{font:17px system-ui;margin:36px;color-scheme:light dark;color:CanvasText;background:Canvas}</style>
+<h1>Local checks</h1>
+<p>No camera, microphone or screen is captured. API availability alone does not verify access.</p>
+<ul id="checks"></ul>
+<a id="download" download="GeminiIntel-check.txt">Save test file</a>
+<p>Choose Home to return to Gemini.</p>
+<script>
+const devices=navigator.mediaDevices;
+const test=(name,pass)=>{
+  const li=document.createElement('li');
+  li.textContent=name+(pass?' available':' unavailable');
+  document.querySelector('#checks').append(li);
+};
+test('Camera and microphone API',devices?.getUserMedia);
+test('Screen sharing API',devices?.getDisplayMedia);
+test('Speech recognition API',window.SpeechRecognition||window.webkitSpeechRecognition);
+test('WebRTC',window.RTCPeerConnection);
+document.querySelector('#download').href=URL.createObjectURL(new Blob(['GeminiIntel local download OK\n'],{type:'text/plain'}));
+</script>

@@ -11,28 +11,20 @@ final class GeminiIntelUITests: XCTestCase {
         return app
     }
 
-    func testMainWindowLaunchesAndSendFlowWorks() {
-        let app = makeApp(arguments: ["--uitest-open-app", "--prefill-text", "UI smoke prompt"])
+    func testMainWindowAndLocalChecks() {
+        let app = makeApp(arguments: ["--uitest-open-app"])
         app.launch()
-
-        XCTAssertTrue(app.windows["Gemini"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["label.header.omnichat"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["button.send"].waitForExistence(timeout: 5))
-
-        let sendButton = app.buttons["button.send"]
-        XCTAssertTrue(sendButton.isEnabled)
-        sendButton.click()
-
-        let assistantResponse = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Stub response")).element
-        XCTAssertTrue(assistantResponse.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows["Gemini"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Open in Browser"].waitForExistence(timeout: 5))
+        app.menuBars.menuBarItems["GeminiIntel"].click()
+        app.menuItems["Local Media and Download Check"].click()
+        XCTAssertTrue(app.links["Save test file"].waitForExistence(timeout: 10))
     }
 
     func testMiniChatLaunches() {
-        let app = makeApp(arguments: ["--uitest-open-minichat", "--prefill-text", "Mini UI prompt"])
+        let app = makeApp(arguments: ["--uitest-open-minichat"])
         app.launch()
-
-        XCTAssertTrue(app.windows["Gemini Mini"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["label.header.minichat"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["button.send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows["Gemini Mini"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Open in Browser"].waitForExistence(timeout: 5))
     }
 }

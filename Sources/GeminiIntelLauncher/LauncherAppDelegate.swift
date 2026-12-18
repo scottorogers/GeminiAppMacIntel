@@ -5,6 +5,13 @@ import Foundation
 @MainActor
 @main
 final class LauncherAppDelegate: NSObject, NSApplicationDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = LauncherAppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
     private let guiAppController = GUIAppController()
     private let globalHotKeyManager = GlobalHotKeyManager()
     private let optionDoubleTapMonitor = OptionDoubleTapMonitor()
@@ -14,16 +21,17 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         registerDefaultShortcuts()
-        optionDoubleTapMonitor.start { [weak self] in
-            self?.guiAppController.openApp()
+        if !CommandLine.arguments.contains("--embedded") {
+            optionDoubleTapMonitor.start { [weak self] in
+                self?.guiAppController.openApp()
+            }
         }
-
         if loginItemManager.isEnabled {
-            DistributedNotificationCenter.default().post(
-                name: LauncherNotification.loginItemConfigDidChange.name,
+            DistributedNotificationCenter.default().postNotificationName(
+                LauncherNotification.loginItemConfigDidChange.name,
                 object: nil,
                 userInfo: nil,
-                options: [.deliverImmediately]
+                deliverImmediately: true
             )
         }
     }
@@ -34,16 +42,19 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerDefaultShortcuts() {
-        globalHotKeyManager.register(.openApp) { [weak self] in
+        let full = globalHotKeyManager.register(.openApp) { [weak self] in
             self?.guiAppController.openApp()
         }
-
-        globalHotKeyManager.register(.openMinichat) { [weak self] in
+        let mini = globalHotKeyManager.register(.openMinichat) { [weak self] in
             self?.guiAppController.openMinichat()
         }
-
-        globalHotKeyManager.register(.openAppWithScreenshot) { [weak self] in
-            self?.guiAppController.openAppWithScreenshot(triggerKey: ShortcutDescriptor.openAppWithScreenshot.displayString)
+        if !full || !mini {
+            globalHotKeyManager.unregisterAll()
+            let alert = NSAlert()
+            alert.messageText = "Global shortcuts unavailable"
+            alert.informativeText = "Another app may be using Option-Space or Option-Shift-Space."
+            alert.runModal()
+            NSApp.terminate(nil)
         }
     }
 }

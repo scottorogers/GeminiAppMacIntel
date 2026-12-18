@@ -4,6 +4,12 @@ import SwiftUI
 @MainActor
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
     private let appState = AppState()
     private let chatStore = ChatStore()
     private lazy var chatService = RobinChatServiceImpl(chatStore: chatStore)
@@ -31,12 +37,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let launchArguments = ProcessInfo.processInfo.arguments
 
         LoggerConfigurator.configure(subsystem: "com.example.GeminiIntel")
-        NSApp.setActivationPolicy(
-            LaunchHelper.shouldUseRegularActivationPolicy(arguments: launchArguments) ? .regular : .accessory
-        )
+        NSApp.setActivationPolicy(.regular)
 
         appMenu.install()
-        windowManager.prepare()
+
         updater.prepareForLaunch(channel: ManifestConstants.observedUpdateChannel)
         lifecycleService.start()
 
@@ -46,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         registerLauncherNotifications()
 
-        if LaunchHelper.shouldOpenAtLaunch(arguments: launchArguments) {
+        if !LaunchHelper.isUITesting(arguments: launchArguments) || LaunchHelper.shouldOpenAtLaunch(arguments: launchArguments) {
             let prefillText = LaunchHelper.prefillText(arguments: launchArguments)
 
             if LaunchHelper.shouldOpenMinichatAtLaunch(arguments: launchArguments) {
@@ -57,9 +61,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { windowManager.openApp() }
+        return true
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         notificationObservers.forEach { DistributedNotificationCenter.default().removeObserver($0) }
         notificationObservers.removeAll()
+        appMenu.stopHelper()
         lifecycleService.stop()
     }
 
@@ -71,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 object: nil,
                 queue: .main
             ) { [weak self] note in
-                self?.handleLauncherNotification(notification, note: note)
+                MainActor.assumeIsolated { self?.handleLauncherNotification(notification, note: note) }
             }
         }
     }
@@ -87,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             windowManager.openApp(
                 route: .home,
                 prefillText: triggerKey.map { "Triggered from \($0)." },
-                captureScreenshot: true
+                captureScreenshot: false
             )
         case .globalShortcutConfigDidChange:
             appState.lastLauncherEvent = "Shortcuts changed"

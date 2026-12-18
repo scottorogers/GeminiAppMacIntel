@@ -96,21 +96,21 @@ final class ChatViewModel: ObservableObject {
             .assign(to: &$attachments)
 
         $currentRoute
-            .dropFirst()
+            .removeDuplicates().dropFirst()
             .sink { [weak self] value in
                 self?.appState.currentRoute = value
             }
             .store(in: &cancellables)
 
         $selectedModel
-            .dropFirst()
+            .removeDuplicates().dropFirst()
             .sink { [weak self] value in
                 self?.appState.selectedModel = value
             }
             .store(in: &cancellables)
 
         $isTemporaryChat
-            .dropFirst()
+            .removeDuplicates().dropFirst()
             .sink { [weak self] value in
                 self?.appState.isTemporaryChatEnabled = value
             }

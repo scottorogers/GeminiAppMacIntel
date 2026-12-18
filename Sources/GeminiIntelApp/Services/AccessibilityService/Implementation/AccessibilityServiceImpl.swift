@@ -35,7 +35,8 @@ final class AccessibilityServiceImpl {
             )
         }
 
-        guard let axElement = focused as? AXUIElement else { return nil }
+        guard CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
+        let axElement = focused as! AXUIElement
         let element = AccessibilityUIElementImpl(element: axElement, applicationName: app.localizedName ?? "Unknown App")
         return element.snapshot()
     }

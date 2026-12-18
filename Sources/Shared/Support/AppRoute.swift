@@ -18,7 +18,7 @@ public struct AppRoute: Codable, Hashable, Identifiable, Sendable {
             return url
         }
         let normalizedPath = path.hasPrefix("/") ? path : "/\(path)"
-        return Self.baseURL.appending(path: normalizedPath)
+        return URL(string: normalizedPath, relativeTo: Self.baseURL)?.absoluteURL ?? Self.baseURL
     }
 
     public var label: String {
