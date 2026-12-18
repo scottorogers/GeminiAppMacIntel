@@ -3,14 +3,12 @@ import AppKit
 import Carbon
 import Foundation
 
-private weak var sharedHotKeyManager: GlobalHotKeyManager?
-
 private func globalHotKeyCallback(
     nextHandler: EventHandlerCallRef?,
     theEvent: EventRef?,
     userData: UnsafeMutableRawPointer?
 ) -> OSStatus {
-    guard let theEvent else { return noErr }
+    guard let theEvent, let userData else { return OSStatus(eventNotHandledErr) }
 
     var hotKeyID = EventHotKeyID()
     let status = GetEventParameter(
@@ -24,10 +22,12 @@ private func globalHotKeyCallback(
     )
 
     if status == noErr, hotKeyID.signature == 0x47494E54 {
-        MainActor.assumeIsolated { sharedHotKeyManager?.invoke(identifier: hotKeyID.id) }
+        let manager = Unmanaged<GlobalHotKeyManager>.fromOpaque(userData).takeUnretainedValue()
+        MainActor.assumeIsolated { manager.invoke(identifier: hotKeyID.id) }
+        return noErr
     }
 
-    return noErr
+    return OSStatus(eventNotHandledErr)
 }
 
 @MainActor
@@ -38,13 +38,17 @@ final class GlobalHotKeyManager {
     private var nextIdentifier: UInt32 = 1
 
     init() {
-        sharedHotKeyManager = self
         installHandlerIfNeeded()
     }
 
 
+    deinit {
+        for case let ref? in hotKeyRefs.values { UnregisterEventHotKey(ref) }
+        if let handlerRef { RemoveEventHandler(handlerRef) }
+    }
+
     @discardableResult
-    func register(_ descriptor: ShortcutDescriptor, handler: @escaping () -> Void) -> Bool {
+    func register(_ descriptor: ShortcutDescriptor, exclusive: Bool = false, handler: @escaping () -> Void) -> Bool {
         installHandlerIfNeeded()
         guard handlerRef != nil else { return false }
         let identifier = nextIdentifier
@@ -58,7 +62,7 @@ final class GlobalHotKeyManager {
             descriptor.carbonModifiers,
             hotKeyID,
             GetApplicationEventTarget(),
-            0,
+            exclusive ? UInt32(kEventHotKeyExclusive) : 0,
             &hotKeyRef
         )
 
@@ -99,7 +103,7 @@ final class GlobalHotKeyManager {
             globalHotKeyCallback,
             1,
             &eventSpec,
-            nil,
+            Unmanaged.passUnretained(self).toOpaque(),
             &handlerRef
         )
     }

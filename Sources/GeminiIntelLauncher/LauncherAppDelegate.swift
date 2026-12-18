@@ -1,6 +1,5 @@
-
 import AppKit
-import Foundation
+import Carbon
 
 @MainActor
 @main
@@ -12,49 +11,86 @@ final class LauncherAppDelegate: NSObject, NSApplicationDelegate {
         withExtendedLifetime(delegate) { app.run() }
     }
 
-    private let guiAppController = GUIAppController()
-    private let globalHotKeyManager = GlobalHotKeyManager()
-    private let optionDoubleTapMonitor = OptionDoubleTapMonitor()
-    private let loginItemManager = LoginItemManager()
+    private let gui = GUIAppController()
+    private let keys = GlobalHotKeyManager()
+    private let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 405, height: 235),
+                                 styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+    private var status: NSStatusItem?
+    private var counts = [0, 0, 0]
+    private var labels: [NSTextField] = []
+    private var active: [Bool] = []
+    private let shortcuts: [ShortcutDescriptor] = [
+        .openApp, .openMinichat,
+        .init(id: "alternateMini", keyCode: UInt32(kVK_ANSI_G), modifierFlags: [.control, .option], name: "Mini Chat")
+    ]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-
-        registerDefaultShortcuts()
-        if !CommandLine.arguments.contains("--embedded") {
-            optionDoubleTapMonitor.start { [weak self] in
-                self?.guiAppController.openApp()
+        panel.title = "GeminiIntel Shortcuts"
+        panel.isReleasedWhenClosed = false
+        panel.center()
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 11
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let content = panel.contentView!
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+                                     stack.centerYAnchor.constraint(equalTo: content.centerYAnchor)])
+        let heading = NSTextField(labelWithString: "Global shortcuts")
+        heading.font = .boldSystemFont(ofSize: 16)
+        stack.addArrangedSubview(heading)
+        for (index, shortcut) in shortcuts.enumerated() {
+            let label = NSTextField(labelWithString: "")
+            labels.append(label)
+            stack.addArrangedSubview(label)
+            let success = keys.register(shortcut, exclusive: index != 0) { [weak self] in
+                guard let self else { return }
+                self.counts[index] += 1
+                self.refresh(index)
+                if index == 0 { self.full() } else { self.mini() }
             }
+            active.append(success)
+            refresh(index)
         }
-        if loginItemManager.isEnabled {
-            DistributedNotificationCenter.default().postNotificationName(
-                LauncherNotification.loginItemConfigDidChange.name,
-                object: nil,
-                userInfo: nil,
-                deliverImmediately: true
-            )
-        }
+        let actions = NSStackView(views: [
+            NSButton(title: "Full Gemini", target: self, action: #selector(full)),
+            NSButton(title: "Mini Chat", target: self, action: #selector(mini)),
+            NSButton(title: "Quit Launcher", target: self, action: #selector(quit))
+        ])
+        stack.addArrangedSubview(actions)
+        stack.addArrangedSubview(NSTextField(labelWithString: "Close this window to keep shortcuts active."))
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        status = item
+        item.button?.title = "G⌨"
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Mini Chat", action: #selector(mini), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Full Gemini", action: #selector(full), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Shortcut Status", action: #selector(show), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit Launcher", action: #selector(quit), keyEquivalent: "").target = self
+        item.menu = menu
+        show()
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        optionDoubleTapMonitor.stop()
-        globalHotKeyManager.unregisterAll()
+    private func refresh(_ index: Int) {
+        let combo = index == 2 ? "⌃⌥G" : shortcuts[index].displayString
+        let destination = index == 0 ? "Full Gemini" : "Mini Chat"
+        let mode = index == 0 ? "Shared" : "Active"
+        let state = active[index] ? "\(mode) · \(counts[index]) presses" : "Unavailable"
+        labels[index].stringValue = "\(combo)    \(destination)    \(state)"
     }
 
-    private func registerDefaultShortcuts() {
-        let full = globalHotKeyManager.register(.openApp) { [weak self] in
-            self?.guiAppController.openApp()
-        }
-        let mini = globalHotKeyManager.register(.openMinichat) { [weak self] in
-            self?.guiAppController.openMinichat()
-        }
-        if !full || !mini {
-            globalHotKeyManager.unregisterAll()
-            let alert = NSAlert()
-            alert.messageText = "Global shortcuts unavailable"
-            alert.informativeText = "Another app may be using Option-Space or Option-Shift-Space."
-            alert.runModal()
-            NSApp.terminate(nil)
-        }
+    @objc private func show() {
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
     }
+    @objc private func full() { gui.openApp() }
+    @objc private func mini() { gui.openMinichat() }
+    @objc private func quit() { NSApp.terminate(nil) }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        show()
+        return true
+    }
+    func applicationWillTerminate(_ notification: Notification) { keys.unregisterAll() }
 }

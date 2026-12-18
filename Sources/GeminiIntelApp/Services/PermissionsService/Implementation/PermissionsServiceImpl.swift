@@ -24,11 +24,21 @@ final class PermissionsServiceImpl {
         AVCaptureDevice.authorizationStatus(for: .video) == .authorized
     }
 
+    private func captureStatus(_ type: AVMediaType) -> String {
+        switch AVCaptureDevice.authorizationStatus(for: type) {
+        case .authorized: return "on"
+        case .notDetermined: return "awaiting consent"
+        case .restricted: return "restricted"
+        case .denied: return "denied"
+        @unknown default: return "unknown"
+        }
+    }
+
     func currentSummary() -> String {
         let ax = accessibilityTrusted(prompt: false) ? "AX:on" : "AX:off"
         let screen = screenCaptureGranted(prompt: false) ? "Screen preflight:granted" : "Screen preflight:unconfirmed"
-        let mic = microphoneGranted() ? "Mic:on" : "Mic:off"
-        let camera = cameraGranted() ? "Camera:on" : "Camera:off"
+        let mic = "Mic:" + captureStatus(.audio)
+        let camera = "Camera:" + captureStatus(.video)
         return [ax, screen, mic, camera].joined(separator: " • ")
     }
 }

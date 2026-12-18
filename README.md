@@ -10,12 +10,24 @@ Build from the repository root with Apple Command Line Tools and a recent Swift 
 ./Scripts/build_local.sh
 ```
 
-The script prints the location of a locally signed app and produces `build/GeminiIntel.zip`. It builds for the current Mac and SDK. The archive has no Developer ID or notarization. The separate launcher also compiles, but the app handles shortcuts directly. Do not run both shortcut handlers together.
+The script prints the location of a locally signed app and produces `build/GeminiIntel.zip`. It builds for the current Mac and SDK. The archive has no Developer ID or notarization. The separate shortcut launcher is packaged as `build/GeminiIntelLauncher.zip`. For an existing installation with camera and microphone consent, run `LAUNCHER_ONLY=1 ./Scripts/build_local.sh` to update the launcher without rebuilding or replacing the main app.
+
+### Using the standalone launcher
+
+1. In GeminiIntel, turn off **Global Shortcuts** if enabled. Only one shortcut handler should run at a time.
+2. Put `GeminiIntelLauncher.app` beside `GeminiIntel.app` in Applications. Open the launcher. It does not add itself to login items.
+3. Try **Full Gemini** and **Mini Chat** from the launcher window. These buttons check routing independently of the keyboard.
+4. Focus another app, then use **⇧⌥Space** or **⌃⌥G** for Mini Chat and **⌥Space** for the main window. Each Mini Chat binding is registered independently. Full Gemini uses shared registration, so another app can respond to the same combination.
+5. Open **G⌨ → Shortcut Status** to see counts of global presses since launcher startup. A button click does not increment the counters. If a key shows Unavailable, quit the launcher, clear the conflicting binding, then reopen the launcher.
+
+Closing the status window keeps shortcuts active. **Quit Launcher** releases them. When using this launcher the main app's own shortcut setting should read off. The launcher doesn't need microphone, camera, Accessibility, or Input Monitoring access.
+
+### Main app controls
 
 - Use ⌘1 for the main window and ⌘2 for Mini Chat. Each window has its own page and shares WebKit session storage.
-- Enable **GeminiIntel → Global Shortcuts** for ⌥Space and ⇧⌥Space across launches. Choose the same menu item again to disable both. If either shortcut conflicts, both stay off for that session. Mini Chat floats on the active desktop without activating the full window. Test with another application focused. Permissions Summary counts only global hotkey callbacks since launch, excluding the local key fallback.
+- If the standalone launcher is closed, enable **GeminiIntel → Global Shortcuts** for ⌥Space and ⇧⌥Space across launches. Choose the same menu item again to disable both. If either shortcut conflicts, both stay off for that session. Mini Chat floats on the active desktop without activating the full window. Test with another application focused. Permissions Summary counts only global hotkey callbacks since launch, excluding the local key fallback.
 - **Test Microphone** and **Test Camera** request macOS permission and count samples from the default input for two seconds. Counts show data delivery, not sound quality or image clarity. **Test Screen Capture** (macOS 14+) streams a generated window with ScreenCaptureKit and checks for a blue-to-green transition before stopping. On macOS 14.4 and later the test queries only this app’s own windows. Success does not establish permission for other applications or the entire desktop. These native checks save no media and send nothing to Google. They do not verify an online call.
-- macOS may ask you to reopen the app after changing privacy settings. A rebuilt ad hoc signature can require renewed consent. A website can also prompt separately.
+- macOS may ask you to reopen the app after changing privacy settings. A rebuilt ad hoc signature can require renewed consent. Use the two device tests separately and dismiss the result before starting the next test. The permissions summary distinguishes awaiting consent, denied, restricted and authorised states. A website can also prompt separately.
 - **Permissions Summary** reads current macOS access. **Local Media and Download Check** replaces the current page, so finish any draft first. It checks browser API availability without accessing devices. Choose **Save test file** and verify the file contains `GeminiIntel local download OK`. Home returns to Gemini.
 - Voice, camera and screen sharing depend on site support and permissions. Automatic screenshot attachment is disabled. The browser fallback opens Gemini home in the default browser with that browser’s session.
 - For a live smoke test, use a temporary chat with synthetic data, then quit and relaunch to check session persistence. The UI tests use the local check page to avoid sending account prompts.

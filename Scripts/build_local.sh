@@ -16,11 +16,14 @@ build_target() {
     swiftc -enable-upcoming-feature IsolatedDefaultValues -module-cache-path "$out/cache" -whole-module-optimization -parse-as-library "${files[@]}" -o "$dest/Contents/MacOS/$name"
 }
 build_target GeminiIntelLauncher Sources/GeminiIntelLauncher com.example.GeminiIntel.launcher "$helper"
+codesign --force -s - "$helper"
+codesign --verify --strict "$helper"
+ditto -c -k --keepParent --norsrc "$helper" "$out/GeminiIntelLauncher.zip"
+echo "Launcher: $out/GeminiIntelLauncher.zip"
+if [[ "${LAUNCHER_ONLY:-0}" == 1 ]]; then exit 0; fi
 build_target GeminiIntel Sources/GeminiIntelApp com.example.GeminiIntel "$app"
 mkdir -p "$app/Contents/Resources"
 cp Config/LocalCheck.html "$app/Contents/Resources/"
-codesign --force -s - "$helper"
-codesign --verify --strict "$helper"
 codesign --force -s - "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent --norsrc "$app" "$out/GeminiIntel.zip"
